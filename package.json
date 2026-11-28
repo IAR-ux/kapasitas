@@ -1,0 +1,31 @@
+{
+  "name": "kapasitas",
+  "version": "0.1.0",
+  "private": true,
+  "description": "KAPASITAS - marketplace penyewaan aset produktif (MVP)",
+  "type": "module",
+  "scripts": {
+    "dev": "node --env-file=.env --watch server.js",
+    "dev:all": "node scripts/dev-all.js",
+    "start": "node server.js",
+    "build": "npm --prefix frontend install && npm --prefix frontend run build",
+    "db:migrate": "node --env-file=.env scripts/migrate.js",
+    "db:seed:admin": "node --env-file=.env scripts/seed-admin.js",
+    "db:seed:demo": "node --env-file=.env scripts/seed-demo.js",
+    "db:reset:local": "node --env-file=.env scripts/reset-local.js",
+    "test": "node --env-file=.env.test --test --test-concurrency=1 tests/api.test.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.5",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.7.5",
+    "helmet": "^8.1.0",
+    "jsonwebtoken": "^9.0.3",
+    "pg": "^8.16.3",
+    "sharp": "^0.35.5"
+  }
+}
