@@ -5,8 +5,8 @@ import { api } from "./api.js";
 export const KATEGORI_CADANGAN = [
   { slug: "mesin-peralatan-produksi", name: "Mesin & Peralatan Produksi", short: "Mesin & Produksi", icon: "machine" },
   { slug: "peralatan-dapur-kuliner", name: "Peralatan Dapur & Kuliner", short: "Dapur & Kuliner", icon: "utensils" },
-  { slug: "peralatan-kreatif-multimedia", name: "Peralatan Kreatif & Multimedia", short: "Kreatif & Multimedia", icon: "camera" },
-  { slug: "ruang-fasilitas-usaha", name: "Ruang & Fasilitas Usaha", short: "Ruang & Fasilitas", icon: "building" },
+  { slug: "elektronik-kreatif", name: "Elektronik & Kreatif", short: "Elektronik & Kreatif", icon: "camera" },
+  { slug: "properti-fasilitas", name: "Properti & Fasilitas", short: "Properti & Fasilitas", icon: "building" },
 ];
 export const IKON_KATEGORI = Object.fromEntries(KATEGORI_CADANGAN.map((k) => [k.slug, k.icon]));
 export const daftarKategori = ref(KATEGORI_CADANGAN);

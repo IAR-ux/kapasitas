@@ -8,11 +8,11 @@ export const PALET = {
 };
 export const KATEGORI_PALET = {
   "mesin-peralatan-produksi": "produksi", "peralatan-dapur-kuliner": "dapur",
-  "peralatan-kreatif-multimedia": "kreatif", "ruang-fasilitas-usaha": "ruang",
+  "elektronik-kreatif": "kreatif", "properti-fasilitas": "ruang",
 };
 export const KATEGORI_SCENE = {
   "mesin-peralatan-produksi": "press", "peralatan-dapur-kuliner": "oven",
-  "peralatan-kreatif-multimedia": "camera", "ruang-fasilitas-usaha": "studio",
+  "elektronik-kreatif": "camera", "properti-fasilitas": "studio",
 };
 
 const lantai = (c) => `<rect y="236" width="400" height="64" fill="${c.soft}"/><ellipse cx="200" cy="238" rx="128" ry="7" fill="${c.dark}" opacity=".10"/>`;
