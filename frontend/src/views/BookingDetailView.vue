@@ -115,6 +115,10 @@ const sisaMenit = computed(() => (b.value?.status === "Accepted" ? Math.max(0, M
               <div class="formula-row"><span>Jumlah unit</span><span>× {{ b.quantity }}</span></div>
             </div>
             <div class="total-box"><div class="small muted">Total biaya</div><div class="quote-total">{{ rupiah(b.totalPrice) }}</div></div>
+            <template v-if="b.commission">
+              <div class="formula-row"><span>Komisi platform ({{ b.commission.rate }}%, simulasi)</span><span>− {{ rupiah(b.commission.amount) }}</span></div>
+              <div class="formula-row"><span class="strong">Pendapatan bersih pemilik</span><span class="strong">{{ rupiah(b.commission.providerNet) }}</span></div>
+            </template>
             <div class="formula-row"><span>Pembayaran</span><span><Badge v-if="b.payment" :info="STATUS_BAYAR[b.payment.status]" /><span v-else>Belum dibayar</span></span></div>
             <div v-if="b.payment && b.payment.refundStatus !== 'none'" class="formula-row"><span>Dana</span><span>{{ b.payment.refundStatus === "refunded" ? "Dikembalikan (simulasi)" : "Tidak dikembalikan" }}</span></div>
             <div v-if="b.allowedActions.length" class="stack" style="gap: .5rem; margin-top: .3rem">

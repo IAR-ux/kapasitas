@@ -11,7 +11,7 @@ const DASAR = `
          (SELECT p.id FROM asset_photos p WHERE p.asset_id = a.id ORDER BY p.position LIMIT 1) AS cover_photo_id,
          COALESCE((SELECT round(avg(rating)::numeric, 1) FROM reviews r WHERE r.asset_id = a.id), 0) AS avg_rating,
          (SELECT count(*) FROM reviews r WHERE r.asset_id = a.id) AS review_count
-  FROM assets a
+  FROM (SELECT * FROM assets WHERE deleted_at IS NULL) a
   JOIN categories c ON c.id = a.category_id
   JOIN users u ON u.id = a.provider_id`;
 
@@ -35,7 +35,7 @@ export function petaAsset(r, { pemilik = false } = {}) {
     photoCount: r.photo_count,
     rating: { average: r.avg_rating, count: r.review_count },
     createdAt: r.created_at,
-    ...(pemilik ? { addressDetail: r.address_detail, moderationReason: r.moderation_reason, updatedAt: r.updated_at } : {}),
+    ...(pemilik ? { estimatedPurchasePrice: r.estimated_purchase_price, addressDetail: r.address_detail, moderationReason: r.moderation_reason, updatedAt: r.updated_at } : {}),
   };
 }
 
@@ -62,7 +62,7 @@ export async function cariPublik(f, p) {
     rating: "avg_rating DESC, review_count DESC, a.id DESC",
   }[f.sort];
   const total = (await query(
-    `SELECT count(*) AS n FROM assets a JOIN categories c ON c.id=a.category_id JOIN users u ON u.id=a.provider_id WHERE ${where}`, v,
+    `SELECT count(*) AS n FROM assets a JOIN categories c ON c.id=a.category_id JOIN users u ON u.id=a.provider_id WHERE a.deleted_at IS NULL AND ${where}`, v,
   )).rows[0].n;
   const { rows } = await query(`${DASAR} WHERE ${where} ORDER BY ${urut} LIMIT ${p.limit} OFFSET ${p.offset}`, v);
   return { items: rows.map((r) => petaAsset(r)), total };
@@ -111,7 +111,7 @@ export async function asetSaya(userId, { status }) {
 }
 
 async function milik(client, userId, assetId, kunci = false) {
-  const { rows } = await client.query(`SELECT * FROM assets WHERE id=$1 ${kunci ? "FOR UPDATE" : ""}`, [assetId]);
+  const { rows } = await client.query(`SELECT * FROM assets WHERE id=$1 AND deleted_at IS NULL ${kunci ? "FOR UPDATE" : ""}`, [assetId]);
   if (!rows[0] || rows[0].provider_id !== userId) tidakAda("Aset tidak ditemukan.");
   return rows[0];
 }
@@ -127,9 +127,9 @@ export async function buatAset(userId, d) {
   return tx(async (c) => {
     await kategoriUntuk(c, d.categoryId, d.priceUnit);
     const { rows } = await c.query(
-      `INSERT INTO assets (provider_id,category_id,title,description,specifications,price,price_unit,stock,location,address_detail,is_available)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
-      [userId, d.categoryId, d.title, d.description, d.specifications, d.price, d.priceUnit, d.stock, d.location, d.addressDetail, d.isAvailable],
+      `INSERT INTO assets (provider_id,category_id,title,description,specifications,price,price_unit,stock,location,address_detail,is_available,estimated_purchase_price)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
+      [userId, d.categoryId, d.title, d.description, d.specifications, d.price, d.priceUnit, d.stock, d.location, d.addressDetail, d.isAvailable, d.estimatedPurchasePrice],
     );
     return rows[0].id;
   });
@@ -152,8 +152,8 @@ export async function ubahAset(userId, assetId, d) {
     if (d.stock < puncak) konflik("STOCK_BELOW_RESERVED", `Stok tidak boleh di bawah ${puncak} unit yang sudah dipesan pada periode mendatang.`);
     await c.query(
       `UPDATE assets SET category_id=$2,title=$3,description=$4,specifications=$5,price=$6,price_unit=$7,
-              stock=$8,location=$9,address_detail=$10,is_available=$11,updated_at=now() WHERE id=$1`,
-      [assetId, d.categoryId, d.title, d.description, d.specifications, d.price, d.priceUnit, d.stock, d.location, d.addressDetail, d.isAvailable],
+              stock=$8,location=$9,address_detail=$10,is_available=$11,estimated_purchase_price=$12,updated_at=now() WHERE id=$1`,
+      [assetId, d.categoryId, d.title, d.description, d.specifications, d.price, d.priceUnit, d.stock, d.location, d.addressDetail, d.isAvailable, d.estimatedPurchasePrice],
     );
   });
 }
@@ -169,9 +169,10 @@ export async function setStatusMilik(userId, assetId, status) {
 export async function hapusAset(userId, assetId) {
   return tx(async (c) => {
     await milik(c, userId, assetId, true);
-    const riwayat = await c.query("SELECT 1 FROM bookings WHERE asset_id=$1 LIMIT 1", [assetId]);
-    if (riwayat.rowCount) konflik("ASSET_HAS_HISTORY", "Aset punya riwayat booking dan tidak dapat dihapus. Nonaktifkan saja.");
-    await c.query("DELETE FROM assets WHERE id=$1", [assetId]);
+    // Soft delete: baris tetap ada (riwayat booking & laporan utuh), tetapi aset hilang dari semua daftar.
+    const berjalan = await c.query("SELECT 1 FROM bookings WHERE asset_id=$1 AND status IN ('Pending','Accepted','Paid') LIMIT 1", [assetId]);
+    if (berjalan.rowCount) konflik("ASSET_HAS_ACTIVE_BOOKING", "Aset masih punya booking yang berjalan (menunggu, diterima, atau dibayar). Selesaikan atau batalkan dulu.");
+    await c.query("UPDATE assets SET deleted_at=now(), status='inactive', is_available=FALSE, updated_at=now() WHERE id=$1", [assetId]);
   });
 }
 
@@ -205,14 +206,14 @@ export async function daftarAdmin({ q, status }, p) {
   if (status) { v.push(status); w.push(`a.status = $${v.length}`); }
   if (q) { v.push(`%${likeAman(q)}%`); w.push(`(a.title ILIKE $${v.length} OR u.full_name ILIKE $${v.length})`); }
   const where = w.join(" AND ");
-  const total = (await query(`SELECT count(*) AS n FROM assets a JOIN users u ON u.id=a.provider_id WHERE ${where}`, v)).rows[0].n;
+  const total = (await query(`SELECT count(*) AS n FROM assets a JOIN users u ON u.id=a.provider_id WHERE a.deleted_at IS NULL AND ${where}`, v)).rows[0].n;
   const { rows } = await query(`${DASAR} WHERE ${where} ORDER BY a.created_at DESC, a.id DESC LIMIT ${p.limit} OFFSET ${p.offset}`, v);
   return { items: rows.map((r) => petaAsset(r, { pemilik: true })), total };
 }
 
 export async function moderasi(adminId, assetId, reason) {
   return tx(async (c) => {
-    const a = (await c.query("SELECT * FROM assets WHERE id=$1 FOR UPDATE", [assetId])).rows[0];
+    const a = (await c.query("SELECT * FROM assets WHERE id=$1 AND deleted_at IS NULL FOR UPDATE", [assetId])).rows[0];
     if (!a) tidakAda("Aset tidak ditemukan.");
     await c.query(`UPDATE assets SET status='moderated', moderation_reason=$2, updated_at=now() WHERE id=$1`, [assetId, reason]);
     await catatAdmin(c, adminId, "asset.moderate", "asset", assetId, { title: a.title, reason });
@@ -221,7 +222,7 @@ export async function moderasi(adminId, assetId, reason) {
 
 export async function pulihkan(adminId, assetId) {
   return tx(async (c) => {
-    const a = (await c.query("SELECT * FROM assets WHERE id=$1 FOR UPDATE", [assetId])).rows[0];
+    const a = (await c.query("SELECT * FROM assets WHERE id=$1 AND deleted_at IS NULL FOR UPDATE", [assetId])).rows[0];
     if (!a) tidakAda("Aset tidak ditemukan.");
     if (a.status !== "moderated") konflik("NOT_MODERATED", "Aset ini tidak sedang dimoderasi.");
     await c.query(`UPDATE assets SET status='inactive', moderation_reason=NULL, updated_at=now() WHERE id=$1`, [assetId]);

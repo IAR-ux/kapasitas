@@ -1,5 +1,6 @@
 <script setup>
 import StatusBar from "../components/StatusBar.vue";
+import ImpactCards from "../components/ImpactCards.vue";
 import { api } from "../lib/api.js";
 import { useLoad } from "../lib/use.js";
 import { rupiah, tanggal } from "../lib/format.js";
@@ -20,8 +21,10 @@ const n = (o, k) => o?.[k] ?? 0;
         <div class="kpi"><div class="n">{{ n(d.data.value.bookings, "Pending") }}</div><div class="l">Booking menunggu keputusan</div></div>
         <div class="kpi"><div class="n">{{ n(d.data.value.bookings, "Accepted") + n(d.data.value.bookings, "Paid") }}</div><div class="l">Booking berjalan</div></div>
         <div class="kpi"><div class="n">{{ n(d.data.value.bookings, "Completed") }}</div><div class="l">Penyewaan selesai</div></div>
-        <div class="kpi"><div class="n">{{ rupiah(d.data.value.totalEarnings) }}</div><div class="l">Pendapatan (simulasi)</div></div>
+        <div class="kpi"><div class="n">{{ rupiah(d.data.value.totalEarnings) }}</div><div class="l">Pendapatan bersih (simulasi), setelah komisi {{ d.data.value.commissionPercent }}%</div></div>
+        <div class="kpi"><div class="n">{{ rupiah(d.data.value.commissionPaid) }}</div><div class="l">Komisi platform dibayar (simulasi)</div></div>
       </div>
+      <ImpactCards scope="provider" />
       <StatusBar :judul="'Sebaran status booking pada aset Anda'" :urutan="URUTAN" :data="d.data.value.bookings" />
       <div class="card">
         <div class="card-pad row between"><h3>Booking masuk</h3><RouterLink to="/pemilik/booking" class="small strong">Semua →</RouterLink></div>

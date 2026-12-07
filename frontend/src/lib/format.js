@@ -42,3 +42,5 @@ export const AKSI_LOG = {
   "asset.moderate": "Memoderasi aset", "asset.restore": "Memulihkan aset",
   "booking.cancel": "Membatalkan booking", "booking.complete": "Menyelesaikan booking", "booking.cancel_request_dismissed": "Menolak permintaan pembatalan",
 };
+
+export const JENIS_PENGGUNA = { umkm: "UMKM", pelaku_usaha: "Pelaku usaha", individu: "Individu" };

@@ -58,3 +58,12 @@ export function periode(body, priceUnit, sekarang = new Date()) {
 
 /** Total harga = Harga Satuan x Durasi x Jumlah Unit (dihitung HANYA di backend). */
 export const hitungTotal = (hargaSatuan, durasi, jumlahUnit) => hargaSatuan * durasi * jumlahUnit;
+
+/**
+ * Komisi platform = total x persen / 100, dibulatkan ke Rupiah terdekat (dihitung HANYA di backend).
+ * Memakai BigInt agar tetap eksak untuk nilai besar. Selalu berlaku: total = komisi + bersih pemilik.
+ */
+export function hitungKomisi(total, persen) {
+  const komisi = Number((BigInt(total) * BigInt(persen) + 50n) / 100n);
+  return { commissionRate: persen, commissionAmount: komisi, providerNet: total - komisi };
+}

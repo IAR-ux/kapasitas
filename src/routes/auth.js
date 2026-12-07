@@ -15,12 +15,13 @@ const batas = env.rateLimitOff
     });
 
 r.post("/register", batas, async (req, res) => {
-  v.objek(req.body, ["fullName", "email", "phone", "password"]);
+  v.objek(req.body, ["fullName", "email", "phone", "password", "userType"]);
   const hasil = await auth.register({
     fullName: v.teks(req.body.fullName, "fullName", 2, 100),
     email: v.email(req.body.email),
     phone: v.telepon(req.body.phone),
     password: v.kataSandi(req.body.password),
+    userType: v.salahSatu(req.body.userType ?? "individu", "userType", ["umkm", "pelaku_usaha", "individu"]),
   });
   kirim(res, hasil, undefined, 201);
 });

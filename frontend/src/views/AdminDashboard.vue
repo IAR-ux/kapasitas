@@ -1,5 +1,6 @@
 <script setup>
 import StatusBar from "../components/StatusBar.vue";
+import ImpactCards from "../components/ImpactCards.vue";
 import { api } from "../lib/api.js";
 import { useLoad } from "../lib/use.js";
 import { rupiah, tanggalJam, AKSI_LOG } from "../lib/format.js";
@@ -23,7 +24,9 @@ const n = (o, k) => o?.[k] ?? 0;
         <div class="kpi"><div class="n">{{ d.data.value.transactions.count }}</div><div class="l">Transaksi simulasi</div></div>
         <div class="kpi"><div class="n">{{ rupiah(d.data.value.transactions.totalAmount) }}</div><div class="l">Nilai transaksi</div></div>
         <div class="kpi"><div class="n">{{ rupiah(d.data.value.transactions.refundedAmount) }}</div><div class="l">Dana dikembalikan (simulasi)</div></div>
+        <div class="kpi"><div class="n">{{ rupiah(d.data.value.platformRevenue.amount) }}</div><div class="l">Pendapatan platform (simulasi), komisi {{ d.data.value.platformRevenue.commissionPercent }}%</div></div>
       </div>
+      <ImpactCards scope="admin" />
       <StatusBar :judul="'Sebaran status seluruh booking'" :urutan="URUTAN" :data="d.data.value.bookings" />
       <div class="card">
         <div class="card-pad row between"><h3>Aktivitas Admin terbaru</h3><RouterLink to="/admin/log" class="small strong">Semua log →</RouterLink></div>

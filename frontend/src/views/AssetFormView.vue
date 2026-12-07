@@ -8,7 +8,7 @@ const route = useRoute();
 const router = useRouter();
 const id = route.params.id;
 const ubah = !!id;
-const f = reactive({ categoryId: "", title: "", description: "", specifications: "", price: "", priceUnit: "day", stock: 1, location: "", addressDetail: "", isAvailable: true });
+const f = reactive({ categoryId: "", title: "", description: "", specifications: "", price: "", priceUnit: "day", stock: 1, location: "", addressDetail: "", isAvailable: true, estimatedPurchasePrice: "" });
 const kategori = useLoad(() => api("/api/categories", { auth: false }));
 const foto = ref([]);
 const busy = ref(false); const galat = ref(""); const galatFoto = ref(""); const memuat = ref(ubah);
@@ -23,14 +23,14 @@ onMounted(async () => {
   }
   try {
     const a = (await api(`/api/provider/assets/${id}`)).data;
-    Object.assign(f, { categoryId: a.category.id, title: a.title, description: a.description, specifications: a.specifications ?? "", price: a.price, priceUnit: a.priceUnit, stock: a.stock, location: a.location, addressDetail: a.addressDetail ?? "", isAvailable: a.isAvailable });
+    Object.assign(f, { categoryId: a.category.id, title: a.title, description: a.description, specifications: a.specifications ?? "", price: a.price, priceUnit: a.priceUnit, stock: a.stock, location: a.location, addressDetail: a.addressDetail ?? "", isAvailable: a.isAvailable, estimatedPurchasePrice: a.estimatedPurchasePrice ?? "" });
     foto.value = a.photos;
   } catch (e) { galat.value = pesanError(e); } finally { memuat.value = false; }
 });
 
 function pilihKategori() { if (!bolehJam.value) f.priceUnit = "day"; }
 function badan() {
-  return { categoryId: Number(f.categoryId), title: f.title, description: f.description, specifications: f.specifications.trim() || undefined, price: Number(f.price), priceUnit: f.priceUnit, stock: Number(f.stock), location: f.location, addressDetail: f.addressDetail.trim() || undefined, isAvailable: f.isAvailable };
+  return { categoryId: Number(f.categoryId), title: f.title, description: f.description, specifications: f.specifications.trim() || undefined, price: Number(f.price), priceUnit: f.priceUnit, stock: Number(f.stock), location: f.location, addressDetail: f.addressDetail.trim() || undefined, isAvailable: f.isAvailable, estimatedPurchasePrice: f.estimatedPurchasePrice === "" ? undefined : Number(f.estimatedPurchasePrice) };
 }
 async function simpan() {
   busy.value = true; galat.value = "";
@@ -91,6 +91,7 @@ async function hapusFoto(p) {
           <div class="field"><label for="hg">Harga sewa (Rp)</label><input id="hg" v-model="f.price" type="number" min="1000" step="500" class="input" required /></div>
           <div class="field"><label for="st">Jumlah stok (unit)</label><input id="st" v-model="f.stock" type="number" min="1" max="1000" class="input" required /></div>
           <div class="field"><label for="ad">Alamat lengkap (opsional)</label><input id="ad" v-model="f.addressDetail" class="input" maxlength="300" /><span class="hint">Hanya ditampilkan ke penyewa setelah pembayaran.</span></div>
+          <div class="field span2"><label for="eh">Perkiraan harga beli aset baru (Rp, opsional)</label><input id="eh" v-model="f.estimatedPurchasePrice" type="number" min="1000" step="1000" class="input" /><span class="hint">Tidak ditampilkan ke publik. Dipakai menghitung indikator penghematan penyewa dibanding membeli (simulasi).</span></div>
           <div class="field span2"><label for="de">Deskripsi</label><textarea id="de" v-model="f.description" class="input" required minlength="10" maxlength="3000" /></div>
           <div class="field span2"><label for="sp">Spesifikasi (opsional)</label><textarea id="sp" v-model="f.specifications" class="input" style="min-height: 80px" maxlength="3000" /></div>
           <label class="check span2"><input v-model="f.isAvailable" type="checkbox" /> Tersedia untuk disewa</label>

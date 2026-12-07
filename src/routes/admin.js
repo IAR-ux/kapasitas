@@ -7,12 +7,14 @@ import * as admin from "../services/admin.js";
 import * as assets from "../services/assets.js";
 import * as bookings from "../services/bookings.js";
 import * as categories from "../services/categories.js";
+import { ringkasanDampak } from "../services/dampak.js";
 
 const r = Router();
 r.use(wajibLogin, wajibAdmin);
 const BOOKING_STATUS = ["Pending", "Accepted", "Rejected", "Paid", "Cancelled", "Completed"];
 
 r.get("/dashboard", async (req, res) => kirim(res, await admin.dashboardAdmin()));
+r.get("/impact", async (req, res) => kirim(res, await ringkasanDampak()));
 
 // Pengguna
 r.get("/users", async (req, res) => {

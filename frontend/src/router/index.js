@@ -8,6 +8,7 @@ const penyewa = { auth: true, role: "penyewa" }, pemilik = { auth: true, role: "
 
 const routes = [
   { path: "/", component: v("HomeView"), meta: { footer: true } },
+  { path: "/tim", component: v("TeamView"), meta: { footer: true } },
   { path: "/aset", component: v("MarketplaceView"), meta: { footer: true } },
   { path: "/kategori/:slug", component: v("MarketplaceView"), meta: { footer: true } },
   { path: "/aset/:id", component: v("AssetDetailView"), meta: { footer: true } },

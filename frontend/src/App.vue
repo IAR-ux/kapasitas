@@ -14,7 +14,7 @@ import { daftarKategori } from "./lib/kategori.js";
         <div><h4>Jelajahi</h4><RouterLink to="/aset">Semua aset</RouterLink><RouterLink v-for="k in daftarKategori" :key="k.slug" :to="`/kategori/${k.slug}`">{{ k.short }}</RouterLink></div>
         <div><h4>Akun</h4><RouterLink to="/daftar">Daftar</RouterLink><RouterLink to="/masuk">Masuk</RouterLink><RouterLink to="/pemilik/aset/baru">Sewakan aset</RouterLink></div>
       </div>
-      <p class="muted small">KAPASITAS™</p>
+      <p class="muted small">KAPASITAS™ · <RouterLink to="/tim">Profil Tim</RouterLink></p>
     </div>
   </footer>
 </template>

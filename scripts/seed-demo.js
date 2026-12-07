@@ -38,6 +38,8 @@ const ASET = [
   [1, 4, "Studio Foto Mini 20 m2", "Studio foto dengan backdrop putih/abu dan pencahayaan dasar. Nyaman untuk foto produk dan portrait.", "20 m2, AC, 3 backdrop, listrik 2200W", 50000, "hour", 1, "Bukittinggi", "studio"],
   [0, 4, "Ruang Kerja Bersama (Co-working) 10 Orang", "Ruang rapat dan kerja bersama dengan Wi-Fi cepat dan proyektor. Cocok untuk workshop kecil.", "Kapasitas 10 orang, Wi-Fi, proyektor, AC", 40000, "hour", 1, "Padang", "coworking"],
 ];
+// Estimasi harga beli (SIMULASI, angka perkiraan untuk demo) per jenis aset; dipakai indikator penghematan penyewa.
+const HARGA_BELI = { oven: 18_000_000, mixer: 12_000_000, vacuum: 9_500_000, press: 7_500_000, camera: 28_000_000, lights: 6_000_000 };
 const KATEGORI_SLUG = ["mesin-peralatan-produksi", "peralatan-dapur-kuliner", "peralatan-kreatif-multimedia", "ruang-fasilitas-usaha"];
 
 try {
@@ -45,10 +47,10 @@ try {
   if (sudah.rowCount) { console.log("Data demo sudah ada. Tidak ada yang diubah."); process.exit(0); }
   const hash = await bcrypt.hash(password, env.bcryptCost);
   const akun = {};
-  for (const [kunci, nama, tel] of [["budi", "Budi Santoso", "081234560001"], ["sari", "Sari Dewi", "081234560002"], ["rina", "Rina Putri", "081234560003"]]) {
+  for (const [kunci, nama, tel, jenis] of [["budi", "Budi Santoso", "081234560001", "umkm"], ["sari", "Sari Dewi", "081234560002", "pelaku_usaha"], ["rina", "Rina Putri", "081234560003", "umkm"]]) {
     akun[kunci] = (await pool.query(
-      `INSERT INTO users (full_name,email,phone,password_hash,address) VALUES ($1,$2,$3,$4,'Padang, Sumatera Barat') RETURNING id`,
-      [nama, `${kunci}@demo.kapasitas.id`, tel, hash])).rows[0].id;
+      `INSERT INTO users (full_name,email,phone,password_hash,address,user_type) VALUES ($1,$2,$3,$4,'Padang, Sumatera Barat',$5) RETURNING id`,
+      [nama, `${kunci}@demo.kapasitas.id`, tel, hash, jenis])).rows[0].id;
   }
   const kat = Object.fromEntries((await pool.query("SELECT slug,id FROM categories")).rows.map((r) => [r.slug, r.id]));
   const pemilik = [akun.budi, akun.sari];
@@ -56,8 +58,8 @@ try {
   for (const [i, [pm, katIdx, judul, desk, spek, harga, unit, stok, lokasi, glyph]] of ASET.entries()) {
     const slug = KATEGORI_SLUG[katIdx === 4 ? 3 : katIdx - 1];
     const a = await pool.query(
-      `INSERT INTO assets (provider_id,category_id,title,description,specifications,price,price_unit,stock,location) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
-      [pemilik[pm], kat[slug], judul, desk, spek, harga, unit, stok, lokasi]);
+      `INSERT INTO assets (provider_id,category_id,title,description,specifications,price,price_unit,stock,location,estimated_purchase_price) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
+      [pemilik[pm], kat[slug], judul, desk, spek, harga, unit, stok, lokasi, HARGA_BELI[glyph] ?? null]);
     idAset.push(a.rows[0].id);
     const data = await foto(glyph, katIdx);
     await pool.query(`INSERT INTO asset_photos (asset_id, position, data, size_bytes) VALUES ($1,0,$2,$3)`, [a.rows[0].id, data, data.length]);

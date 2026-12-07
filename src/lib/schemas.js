@@ -2,7 +2,7 @@ import * as v from "./validate.js";
 import { invalid } from "./http.js";
 
 export function skemaAset(body) {
-  v.objek(body, ["categoryId", "title", "description", "specifications", "price", "priceUnit", "stock", "location", "addressDetail", "isAvailable"]);
+  v.objek(body, ["categoryId", "title", "description", "specifications", "price", "priceUnit", "stock", "location", "addressDetail", "isAvailable", "estimatedPurchasePrice"]);
   const isAvailable = body.isAvailable ?? true;
   if (typeof isAvailable !== "boolean") invalid("isAvailable wajib true/false.");
   return {
@@ -16,6 +16,9 @@ export function skemaAset(body) {
     location: v.teks(body.location, "location", 2, 100),
     addressDetail: v.teks(body.addressDetail, "addressDetail", 0, 300, { opsional: true }),
     isAvailable,
+    // Opsional; dipakai hanya untuk indikator penghematan penyewa (simulasi).
+    estimatedPurchasePrice: body.estimatedPurchasePrice === undefined || body.estimatedPurchasePrice === null || body.estimatedPurchasePrice === ""
+      ? null : v.bulat(body.estimatedPurchasePrice, "estimatedPurchasePrice", 1000, 100_000_000_000),
   };
 }
 

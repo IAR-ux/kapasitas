@@ -1,7 +1,7 @@
 import { query, tx } from "../db/tx.js";
 import { env } from "../config/env.js";
 import { dilarang, invalid, konflik, tidakAda } from "../lib/http.js";
-import { hitungTotal, periode } from "../lib/waktu.js";
+import { hitungKomisi, hitungTotal, periode } from "../lib/waktu.js";
 import { catatAdmin } from "./logs.js";
 
 /** Booking yang "mengunci" stok: Paid, atau Accepted yang batas bayarnya belum lewat. Pending tidak mengunci. */
@@ -34,7 +34,7 @@ async function asetBisaDisewa(db, assetId) {
     [assetId],
   );
   const a = rows[0];
-  if (!a || a.status !== "active" || !a.is_available || !a.category_active || !a.provider_active) {
+  if (!a || a.deleted_at || a.status !== "active" || !a.is_available || !a.category_active || !a.provider_active) {
     tidakAda("Aset tidak tersedia untuk disewa.");
   }
   return a;
@@ -71,11 +71,14 @@ export async function buatBooking(renterId, body) {
   // Pengecekan awal (belum mengunci). Kepastian stok diputuskan saat Provider menerima.
   const tersedia = a.stock - (await terpesan({ query }, a.id, p.start, p.end));
   if (tersedia < body.quantity) konflik("INSUFFICIENT_STOCK", `Stok pada periode ini tinggal ${Math.max(0, tersedia)} unit.`);
+  const total = hitungTotal(a.price, p.duration, body.quantity);
+  const k = hitungKomisi(total, env.commissionPercent); // komisi dihitung backend, disalin ke booking
   const { rows } = await query(
-    `INSERT INTO bookings (asset_id, renter_id, provider_id, start_at, end_at, quantity, unit_price, price_unit, duration, total_price, notes)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
+    `INSERT INTO bookings (asset_id, renter_id, provider_id, start_at, end_at, quantity, unit_price, price_unit, duration, total_price,
+                           commission_rate, commission_amount, provider_net, notes)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`,
     [a.id, renterId, a.provider_id, p.start, p.end, body.quantity, a.price, a.price_unit, p.duration,
-      hitungTotal(a.price, p.duration, body.quantity), body.notes],
+      total, k.commissionRate, k.commissionAmount, k.providerNet, body.notes],
   );
   return rows[0].id;
 }
@@ -127,6 +130,8 @@ export function petaBooking(r, peran) {
     provider: { id: r.provider_id, name: r.provider_name, ...(kontakTerbuka && peran !== "provider" ? { phone: r.provider_phone } : {}) },
     startAt: r.start_at, endAt: r.end_at, quantity: r.quantity,
     unitPrice: r.unit_price, priceUnit: r.price_unit, duration: r.duration, totalPrice: r.total_price,
+    // Komisi dibebankan ke pemilik aset, jadi rinciannya tidak ditampilkan ke penyewa.
+    ...(peran !== "renter" ? { commission: { rate: r.commission_rate, amount: r.commission_amount, providerNet: r.provider_net, simulated: true } } : {}),
     notes: r.notes, rejectReason: r.reject_reason,
     acceptedAt: r.accepted_at, paymentDueAt: r.payment_due_at, paidAt: r.paid_at,
     providerReturnedAt: r.provider_returned_at, renterConfirmedAt: r.renter_confirmed_at,

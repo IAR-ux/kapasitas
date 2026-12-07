@@ -27,6 +27,8 @@ export const env = Object.freeze({
   jwtTtl: angka("JWT_TTL_SECONDS", 8 * 3600, 300, 7 * 24 * 3600),
   bcryptCost: angka("BCRYPT_COST", 12, 4, 15),
   paymentWindowMinutes: angka("PAYMENT_WINDOW_MINUTES", 720, 1, 24 * 60),
+  // Komisi platform (persen, bilangan bulat) yang dibebankan ke pemilik aset. Simulasi: tidak ada pemotongan uang sungguhan.
+  commissionPercent: angka("PLATFORM_COMMISSION_PERCENT", 5, 0, 50),
   trustProxyHops: Number(hop),
   corsOrigins: (process.env.CORS_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
   cronSecret: process.env.CRON_SECRET ?? "",

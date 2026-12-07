@@ -14,18 +14,19 @@ export const keUser = (r) => ({
   phone: r.phone,
   address: r.address,
   role: r.role,
+  userType: r.user_type,
   isActive: r.is_active,
   createdAt: r.created_at,
 });
 
 const sesi = (row) => ({ accessToken: buatToken(row), tokenType: "Bearer", expiresIn: env.jwtTtl, user: keUser(row) });
 
-export async function register({ fullName, email, phone, password }) {
+export async function register({ fullName, email, phone, password, userType }) {
   const hash = await bcrypt.hash(password, env.bcryptCost);
   try {
     const { rows } = await query(
-      `INSERT INTO users (full_name, email, phone, password_hash) VALUES ($1,$2,$3,$4) RETURNING *`,
-      [fullName, email, phone, hash],
+      `INSERT INTO users (full_name, email, phone, password_hash, user_type) VALUES ($1,$2,$3,$4,$5) RETURNING *`,
+      [fullName, email, phone, hash, userType],
     );
     return sesi(rows[0]);
   } catch (e) {

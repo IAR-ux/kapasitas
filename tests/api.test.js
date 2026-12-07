@@ -310,8 +310,8 @@ describe("6. Penyelesaian sewa & review", () => {
     ok(c); assert.equal(c.json.data.status, "Completed");
   });
 
-  test("aset dengan riwayat booking tidak bisa dihapus; tanpa riwayat bisa", async () => {
-    galat(await api("DELETE", `/api/provider/assets/${S.oven}`, { token: S.budi.token }), 409, "ASSET_HAS_HISTORY");
+  test("aset dengan booking berjalan tidak bisa dihapus; tanpa booking berjalan bisa (soft delete)", async () => {
+    galat(await api("DELETE", `/api/provider/assets/${S.oven}`, { token: S.budi.token }), 409, "ASSET_HAS_ACTIVE_BOOKING");
     const baru = await api("POST", "/api/provider/assets", { token: S.budi.token, body: asetBaru(KAT.mesin, { title: "Mesin Giling Bumbu" }) });
     const del = await api("DELETE", `/api/provider/assets/${baru.json.data.id}`, { token: S.budi.token });
     assert.equal(del.status, 204);
@@ -388,5 +388,96 @@ describe("8. Integritas data (database)", () => {
   });
   test("endpoint tak dikenal & JSON rusak ditangani", async () => {
     galat(await api("GET", "/api/tidak-ada"), 404, "ROUTE_NOT_FOUND");
+  });
+});
+
+describe("9. Komisi platform, indikator dampak (simulasi), soft delete, jenis pengguna", () => {
+  const selesaikan = async (assetId, hari, qty = 1) => {
+    const b = (await api("POST", "/api/bookings", { token: S.sari.token, body: { assetId, quantity: qty, startDate: tglWib(hari), endDate: tglWib(hari) } })).json.data.id;
+    ok(await api("POST", `/api/bookings/${b}/accept`, { token: S.budi.token }));
+    ok(await api("POST", `/api/bookings/${b}/pay`, { token: S.sari.token }));
+    ok(await api("POST", `/api/bookings/${b}/confirm-return`, { token: S.budi.token }));
+    ok(await api("POST", `/api/bookings/${b}/confirm-completion`, { token: S.sari.token }));
+    return b;
+  };
+
+  test("komisi 5% dihitung backend, dibulatkan, dan hanya terlihat oleh pemilik/Admin", async () => {
+    const a = (await api("POST", "/api/provider/assets", { token: S.budi.token, body: asetBaru(KAT.dapur, { title: "Blender Industri", price: 1333, stock: 3 }) })).json.data.id;
+    const b = (await api("POST", "/api/bookings", { token: S.sari.token, body: { assetId: a, quantity: 1, startDate: tglWib(100), endDate: tglWib(100) } })).json.data.id;
+    const pemilik = (await api("GET", `/api/bookings/${b}`, { token: S.budi.token })).json.data;
+    assert.equal(pemilik.totalPrice, 1333);
+    assert.deepEqual(pemilik.commission, { rate: 5, amount: 67, providerNet: 1266, simulated: true }); // 1333 x 5% = 66,65 -> 67
+    assert.equal(pemilik.commission.amount + pemilik.commission.providerNet, pemilik.totalPrice);
+    const penyewa = (await api("GET", `/api/bookings/${b}`, { token: S.sari.token })).json.data;
+    assert.equal(penyewa.commission, undefined);
+    assert.ok((await api("GET", `/api/bookings/${b}`, { token: S.admin.token })).json.data.commission);
+    await assert.rejects(pool.query("UPDATE bookings SET commission_amount = commission_amount + 1 WHERE id=$1", [b]), (e) => e.code === "23514");
+  });
+
+  test("pendapatan bersih pemilik dan pendapatan platform (simulasi) cocok dengan database", async () => {
+    const a = (await api("POST", "/api/provider/assets", { token: S.budi.token, body: asetBaru(KAT.dapur, { title: "Kompor Gas Komersial", price: 200000 }) })).json.data.id;
+    const b = (await api("POST", "/api/bookings", { token: S.sari.token, body: { assetId: a, quantity: 1, startDate: tglWib(101), endDate: tglWib(102) } })).json.data.id;
+    ok(await api("POST", `/api/bookings/${b}/accept`, { token: S.budi.token }));
+    ok(await api("POST", `/api/bookings/${b}/pay`, { token: S.sari.token }));
+    const { rows } = await pool.query(`SELECT COALESCE(sum(b.commission_amount),0)::bigint AS k, COALESCE(sum(b.provider_net) FILTER (WHERE b.provider_id=$1),0)::bigint AS n
+      FROM bookings b JOIN payments p ON p.booking_id=b.id WHERE p.status='paid'`, [S.budi.id]);
+    const adm = (await api("GET", "/api/admin/dashboard", { token: S.admin.token })).json.data;
+    assert.equal(adm.platformRevenue.amount, Number(rows[0].k));
+    assert.equal(adm.platformRevenue.simulated, true);
+    const prov = (await api("GET", "/api/provider/dashboard", { token: S.budi.token })).json.data;
+    assert.equal(prov.totalEarnings, Number(rows[0].n));
+    assert.equal(prov.grossRevenue, prov.totalEarnings + prov.commissionPaid);
+    const trx = (await api("GET", "/api/provider/transactions", { token: S.budi.token })).json.data[0];
+    assert.equal(trx.commissionAmount + trx.providerNet, trx.amount);
+  });
+
+  test("estimasi harga beli bersifat opsional dan divalidasi", async () => {
+    galat(await api("POST", "/api/provider/assets", { token: S.budi.token, body: asetBaru(KAT.dapur, { estimatedPurchasePrice: 500 }) }), 400, "VALIDATION_ERROR");
+    const r = await api("POST", "/api/provider/assets", { token: S.budi.token, body: asetBaru(KAT.dapur, { title: "Mesin Roti Otomatis", price: 100000, stock: 1, estimatedPurchasePrice: 5_000_000 }) });
+    ok(r, 201); S.mesinRoti = r.json.data.id;
+    assert.equal(r.json.data.estimatedPurchasePrice, 5_000_000);
+    const publik = (await api("GET", `/api/assets/${S.mesinRoti}`)).json.data;
+    assert.equal(publik.estimatedPurchasePrice, undefined); // tidak dibuka ke publik
+  });
+
+  test("indikator dampak dihitung dari database & berlabel simulasi", async () => {
+    const sebelum = (await api("GET", "/api/admin/impact", { token: S.admin.token })).json.data;
+    assert.equal(sebelum.simulated, true);
+    const b = await selesaikan(S.mesinRoti, 120);
+    const sesudah = (await api("GET", "/api/admin/impact", { token: S.admin.token })).json.data;
+    const total = (await pool.query("SELECT total_price, provider_net FROM bookings WHERE id=$1", [b])).rows[0];
+    assert.equal(sesudah.renterSavings.amount - sebelum.renterSavings.amount, 5_000_000 - total.total_price);
+    assert.equal(sesudah.additionalIncome.amount - sebelum.additionalIncome.amount, total.provider_net);
+    assert.ok(sesudah.assetUtilization.percent >= 0 && sesudah.assetUtilization.percent <= 100);
+    assert.ok(sesudah.umkmInvolved);
+    const milikBudi = (await api("GET", "/api/provider/impact", { token: S.budi.token })).json.data;
+    assert.equal(milikBudi.umkmInvolved, undefined);
+    galat(await api("GET", "/api/admin/impact", { token: S.budi.token }), 403, "ROLE_FORBIDDEN");
+  });
+
+  test("jenis pengguna: default individu, nilai tidak sah ditolak, UMKM dihitung bila terlibat", async () => {
+    galat(await api("POST", "/api/auth/register", { body: { fullName: "Tono Kuliner", email: "tono@test.id", phone: "081234567890", password: "Rahasia123", userType: "perusahaan" } }), 400, "VALIDATION_ERROR");
+    const umkm = await api("POST", "/api/auth/register", { body: { fullName: "Tono Kuliner", email: "tono@test.id", phone: "081234567890", password: "Rahasia123", userType: "umkm" } });
+    ok(umkm, 201); assert.equal(umkm.json.data.user.userType, "umkm");
+    assert.equal((await api("GET", "/api/auth/me", { token: S.sari.token })).json.data.userType, "individu");
+    const sebelum = (await api("GET", "/api/admin/impact", { token: S.admin.token })).json.data.umkmInvolved;
+    assert.ok(sebelum.registered >= 1);
+    const token = umkm.json.data.accessToken;
+    ok(await api("POST", "/api/provider/assets", { token, body: asetBaru(KAT.dapur, { title: "Mesin Jahit Industri" }) }), 201);
+    const sesudah = (await api("GET", "/api/admin/impact", { token: S.admin.token })).json.data.umkmInvolved;
+    assert.equal(sesudah.involved, sebelum.involved + 1);
+  });
+
+  test("soft delete: aset hilang dari semua daftar, baris & riwayat booking tetap ada", async () => {
+    const b = (await pool.query("SELECT id FROM bookings WHERE asset_id=$1", [S.mesinRoti])).rows[0].id;
+    assert.equal((await api("DELETE", `/api/provider/assets/${S.mesinRoti}`, { token: S.budi.token })).status, 204);
+    const { rows } = await pool.query("SELECT deleted_at FROM assets WHERE id=$1", [S.mesinRoti]);
+    assert.ok(rows[0].deleted_at, "baris harus tetap ada dengan deleted_at terisi");
+    galat(await api("GET", `/api/assets/${S.mesinRoti}`), 404, "NOT_FOUND");
+    assert.ok(!(await api("GET", "/api/provider/assets", { token: S.budi.token })).json.data.some((x) => x.id === S.mesinRoti));
+    assert.ok(!(await api("GET", "/api/admin/assets?limit=50", { token: S.admin.token })).json.data.some((x) => x.id === S.mesinRoti));
+    galat(await api("GET", `/api/provider/assets/${S.mesinRoti}`, { token: S.budi.token }), 404, "NOT_FOUND");
+    galat(await api("POST", "/api/bookings/quote", { body: { assetId: S.mesinRoti, quantity: 1, startDate: tglWib(130), endDate: tglWib(130) } }), 404, "NOT_FOUND");
+    ok(await api("GET", `/api/bookings/${b}`, { token: S.sari.token })); // riwayat tetap terbaca
   });
 });

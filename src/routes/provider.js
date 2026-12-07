@@ -6,11 +6,13 @@ import { bukanAdmin, wajibLogin } from "../middleware/auth.js";
 import * as assets from "../services/assets.js";
 import * as bookings from "../services/bookings.js";
 import * as admin from "../services/admin.js";
+import { ringkasanDampak } from "../services/dampak.js";
 
 const r = Router();
 r.use(wajibLogin, bukanAdmin);
 
 r.get("/dashboard", async (req, res) => kirim(res, await admin.dashboardProvider(req.user.id)));
+r.get("/impact", async (req, res) => kirim(res, await ringkasanDampak(req.user.id)));
 
 r.get("/assets", async (req, res) => {
   const status = v.qs(req.query, "status", { maks: 10 });

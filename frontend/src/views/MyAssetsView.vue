@@ -14,7 +14,7 @@ async function ubahStatus(a) {
   catch (e) { galat.value = pesanError(e); }
 }
 async function hapus(a) {
-  if (!confirm(`Hapus aset "${a.title}" secara permanen?`)) return;
+  if (!confirm(`Hapus aset "${a.title}"? Aset akan disembunyikan dari semua daftar, sedangkan riwayat booking tetap tersimpan.`)) return;
   galat.value = "";
   try { await api(`/api/provider/assets/${a.id}`, { method: "DELETE" }); await d.muat(); }
   catch (e) { galat.value = pesanError(e); }

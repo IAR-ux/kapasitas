@@ -4,5 +4,9 @@ frontend/dist/
 .env
 .env.*
 !.env.example
+!.env.test.example
 *.log
 .vercel/
+.DS_Store
+*.zip
+*.rar

@@ -14,10 +14,10 @@ export async function daftarPublik() {
   const { rows } = await query(
     `SELECT c.*,
        (SELECT count(*) FROM assets a JOIN users u ON u.id=a.provider_id
-         WHERE a.category_id=c.id AND a.status='active' AND a.is_available AND u.is_active) AS asset_count,
+         WHERE a.category_id=c.id AND a.deleted_at IS NULL AND a.status='active' AND a.is_available AND u.is_active) AS asset_count,
        (SELECT array_agg(t.loc) FROM (
           SELECT DISTINCT a.location AS loc FROM assets a JOIN users u ON u.id=a.provider_id
-          WHERE a.category_id=c.id AND a.status='active' AND a.is_available AND u.is_active ORDER BY 1 LIMIT 4) t) AS cities
+          WHERE a.category_id=c.id AND a.deleted_at IS NULL AND a.status='active' AND a.is_available AND u.is_active ORDER BY 1 LIMIT 4) t) AS cities
      FROM categories c WHERE c.is_active ORDER BY c.sort_order, c.id`,
   );
   return rows.map(peta);
@@ -25,7 +25,7 @@ export async function daftarPublik() {
 
 export async function daftarAdmin() {
   const { rows } = await query(
-    `SELECT c.*, (SELECT count(*) FROM assets a WHERE a.category_id=c.id) AS asset_count
+    `SELECT c.*, (SELECT count(*) FROM assets a WHERE a.category_id=c.id AND a.deleted_at IS NULL) AS asset_count
      FROM categories c ORDER BY c.sort_order, c.id`,
   );
   return rows.map(peta);
