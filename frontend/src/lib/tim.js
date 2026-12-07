@@ -15,8 +15,13 @@ export const TIM = [
   },
   {
     nama: "Imam Abdul Rahim", nim: "24367041", github: "IAR-ux", peran: "Frontend dan Backend Developer",
-    kontribusi: ["Merancang skema database, REST API, autentikasi, dan hak akses", "Mengembangkan logika booking, komisi, dan perhitungan dampak", "Memegang akun Vercel dan Neon serta mengelola rilis"],
-  },
+    kontribusi: [
+    "Merancang skema database, REST API, autentikasi, dan hak akses",
+    "Mengembangkan logika booking, komisi, dan perhitungan dampak",
+    "Membangun halaman antarmuka dan komponen Vue",
+    "Memegang akun Vercel dan Neon serta mengelola rilis",
+  ],
+},
   {
     nama: "Rafli Trinanda Kurnia", nim: "24367081", github: "raflitrinandakurnia", peran: "Frontend Developer",
     kontribusi: ["Membangun halaman antarmuka dan komponen Vue", "Memastikan tampilan responsif di desktop dan ponsel", "Menyusun teks antarmuka berbahasa Indonesia baku"],
