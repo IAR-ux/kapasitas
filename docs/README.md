@@ -1,6 +1,6 @@
 # docs
 
-Folder ini berisi dokumentasi teknis KAPASITAS™ untuk laporan: diagram arsitektur, ERD, dan flowchart proses penyewaan. Tangkapan layar antarmuka akan ditambahkan setelah pengujian manual selesai.
+Folder ini berisi dokumentasi teknis KAPASITAS™ untuk laporan: diagram arsitektur, ERD, dan flowchart proses penyewaan. 
 
 ## Daftar dokumen
 
@@ -32,7 +32,6 @@ Untuk merender ulang setelah mengedit file `.dot` (butuh Graphviz terpasang):
 dot -Tpng -Gdpi=140 erd.dot -o gambar-3-2-erd.png
 dot -Tsvg erd.dot -o gambar-3-2-erd.svg
 ```
-
 ## Sumber data diagram
 
 Diagram disusun dari kode dan skema yang ada di repositori ini:
@@ -42,7 +41,3 @@ Diagram disusun dari kode dan skema yang ada di repositori ini:
 - Daftar endpoint: `src/routes/`
 
 Jika skema atau alur booking berubah, perbarui file `.dot` dan render ulang gambarnya.
-
-## Tangkapan layar antarmuka
-
-Belum ditambahkan. Simpan di folder ini setelah pengujian manual, misalnya dengan nama `screenshot-beranda.png`, `screenshot-booking.png`, dan seterusnya.
